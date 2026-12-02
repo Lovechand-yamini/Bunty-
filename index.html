@@ -1,4 +1,556 @@
-async function initFirebase() {
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OurSpace — Private Couple Chat</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        rosebrand: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            200: '#fecdd3',
+                            300: '#fda4af',
+                            400: '#fb7185',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                            700: '#be123c',
+                            800: '#9f1239',
+                            900: '#881337',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .chat-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .chat-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-scroll::-webkit-scrollbar-thumb {
+            background: rgba(244, 63, 94, 0.25);
+            border-radius: 9999px;
+        }
+        .chat-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(244, 63, 94, 0.45);
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(0) scale(0.6) rotate(0deg);
+                opacity: 1;
+            }
+            50% {
+                transform: translateY(-160px) scale(1.2) rotate(12deg);
+                opacity: 0.9;
+            }
+            100% {
+                transform: translateY(-340px) scale(0.9) rotate(-12deg);
+                opacity: 0;
+            }
+        }
+
+        .floating-heart {
+            position: fixed;
+            bottom: 85px;
+            pointer-events: none;
+            z-index: 50;
+            animation: floatUp 2.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+
+        @keyframes softPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.25); opacity: 0.7; }
+        }
+        .pulse-dot {
+            animation: softPulse 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-rose-50/70 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-100 font-sans antialiased transition-colors duration-300 min-h-screen flex flex-col">
+
+    <!-- Toast / Notification Banner -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-[90%] max-w-sm"></div>
+
+    <!-- Floating Hearts Layer -->
+    <div id="hearts-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-40"></div>
+
+    <!-- ==================== 1. AUTHENTICATION & SECRET ROOM GATE ==================== -->
+    <main id="gate-screen" class="flex-1 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl border border-rose-200/70 dark:border-zinc-800 rounded-3xl shadow-2xl shadow-rose-500/10 p-6 sm:p-8 transition-all">
+            
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center text-white shadow-lg shadow-rose-500/30">
+                        <i data-lucide="heart" class="w-5 h-5 fill-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-serif text-xl font-semibold tracking-tight text-zinc-900 dark:text-white">OurSpace</h1>
+                        <p class="text-xs text-rose-500 font-medium">Private 1-on-1 Sanctuary</p>
+                    </div>
+                </div>
+                <button id="gate-theme-btn" type="button" aria-label="Toggle Theme" class="p-2.5 rounded-2xl bg-rose-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-rose-100 dark:hover:bg-zinc-700 transition">
+                    <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                </button>
+            </div>
+
+            <div class="mb-6">
+                <h2 class="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Enter Your Private Room</h2>
+                <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                    Only the two of you with the same <span class="text-rose-500 font-medium">Secret Room Code</span> can read and send messages here.
+                </p>
+            </div>
+
+            <div id="auth-status-pill" class="mb-5 px-3.5 py-2 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/50 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
+                <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+                <span id="auth-status-text">Securing private session...</span>
+            </div>
+
+            <form id="join-form" class="space-y-4">
+                <div>
+                    <label for="nickname-input" class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">Your Nickname</label>
+                    <div class="relative">
+                        <i data-lucide="user-heart" class="w-4 h-4 text-rose-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input id="nickname-input" type="text" required maxlength="24" placeholder="e.g., Bujji, Kannaya, Alex..."
+                            class="w-full pl-10 pr-4 py-3 rounded-2xl bg-rose-50/50 dark:bg-zinc-800/80 border border-rose-200/80 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm transition">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="room-code-input" class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Secret Room PIN / Code</label>
+                        <button type="button" id="generate-code-btn" class="text-xs font-medium text-rose-500 hover:text-rose-600 flex items-center gap-1">
+                            <i data-lucide="sparkles" class="w-3 h-3"></i> Generate 6-Digit PIN
+                        </button>
+                    </div>
+                    <div class="relative">
+                        <i data-lucide="lock" class="w-4 h-4 text-rose-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input id="room-code-input" type="text" required minlength="4" maxlength="16" placeholder="e.g., 143256"
+                            class="w-full pl-10 pr-4 py-3 rounded-2xl bg-rose-50/50 dark:bg-zinc-800/80 border border-rose-200/80 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm font-mono tracking-widest uppercase transition">
+                    </div>
+                    <p class="text-[11px] text-zinc-400 mt-1.5">Share this exact code with your partner so you both join the same space.</p>
+                </div>
+
+                <button id="enter-room-btn" type="submit" disabled
+                    class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-rose-500/25 flex items-center justify-center gap-2 transition transform active:scale-[0.99]">
+                    <span>Unlock Our Space</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+            </form>
+
+            <div class="mt-6 pt-4 border-t border-rose-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-400">
+                <span>Encrypted Real-Time Sync</span>
+                <span id="display-uid" class="font-mono truncate max-w-[160px]" title="Your Session ID">Connecting...</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- ==================== 2. COUPLE LIVE CHAT INTERFACE ==================== -->
+    <section id="chat-screen" class="hidden flex-1 flex flex-col max-w-2xl w-full mx-auto h-screen max-h-screen bg-white dark:bg-zinc-900 sm:my-4 sm:h-[calc(100vh-2rem)] sm:rounded-3xl sm:border sm:border-rose-200/70 dark:sm:border-zinc-800 shadow-2xl shadow-rose-500/10 overflow-hidden">
+        
+        <header class="px-4 py-3 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-b border-rose-100 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="relative shrink-0">
+                    <div id="partner-avatar" class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-rose-400 to-pink-500 flex items-center justify-center text-white font-bold text-base shadow-md">
+                        <i data-lucide="heart" class="w-5 h-5 fill-white"></i>
+                    </div>
+                    <span id="partner-online-dot" class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-zinc-300 dark:bg-zinc-600 border-2 border-white dark:border-zinc-900"></span>
+                </div>
+
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h2 id="partner-name-display" class="font-semibold text-sm sm:text-base text-zinc-900 dark:text-white truncate">Waiting for partner...</h2>
+                        <button id="copy-pin-btn" type="button" title="Copy Room PIN" class="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-zinc-800 border border-rose-200/70 dark:border-zinc-700 text-[11px] font-mono text-rose-600 dark:text-rose-400 flex items-center gap-1 hover:bg-rose-100 transition shrink-0">
+                            <i data-lucide="key-round" class="w-3 h-3"></i>
+                            <span id="header-room-code">------</span>
+                        </button>
+                    </div>
+                    <p id="partner-mood-display" class="text-xs text-rose-500 dark:text-rose-400 truncate mt-0.5">
+                        Share the PIN above to invite your love ✨
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                <button id="start-video-call-btn" type="button" title="Start 1-on-1 Video Call" class="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500 hover:text-white transition">
+                    <i data-lucide="video" class="w-4 h-4"></i>
+                </button>
+                <button id="chat-theme-btn" type="button" title="Switch Theme" class="p-2.5 rounded-xl text-zinc-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-zinc-800 transition">
+                    <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                </button>
+                <button id="clear-chat-btn" type="button" title="Clear Chat History" class="p-2.5 rounded-xl text-zinc-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-zinc-800 transition">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+                <button id="leave-room-btn" type="button" title="Lock & Exit Room" class="p-2.5 rounded-xl text-zinc-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-zinc-800 transition">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <div class="px-3 py-2 bg-rose-50/70 dark:bg-zinc-950/60 border-b border-rose-100/80 dark:border-zinc-800/80 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 shrink-0 pl-1">My Mood:</span>
+            <div id="mood-pills" class="flex items-center gap-1.5">
+                <button type="button" data-mood="Missing you ❤️" class="mood-btn px-2.5 py-1 rounded-full text-xs font-medium bg-white dark:bg-zinc-800 border border-rose-200/70 dark:border-zinc-700 hover:border-rose-400 transition shrink-0">Missing you ❤️</button>
+                <button type="button" data-mood="Free to talk 📞" class="mood-btn px-2.5 py-1 rounded-full text-xs font-medium bg-white dark:bg-zinc-800 border border-rose-200/70 dark:border-zinc-700 hover:border-rose-400 transition shrink-0">Free to talk 📞</button>
+                <button type="button" data-mood="Thinking of you 💭" class="mood-btn px-2.5 py-1 rounded-full text-xs font-medium bg-white dark:bg-zinc-800 border border-rose-200/70 dark:border-zinc-700 hover:border-rose-400 transition shrink-0">Thinking of you 💭</button>
+                <button type="button" data-mood="Busy 💻" class="mood-btn px-2.5 py-1 rounded-full text-xs font-medium bg-white dark:bg-zinc-800 border border-rose-200/70 dark:border-zinc-700 hover:border-rose-400 transition shrink-0">Busy 💻</button>
+                <button type="button" data-mood="Sleepy 😴" class="mood-btn px-2.5 py-1 rounded-full text-xs font-medium bg-white dark:bg-zinc-800 border border-rose-200/70 dark:border-zinc-700 hover:border-rose-400 transition shrink-0">Sleepy 😴</button>
+            </div>
+        </div>
+
+        <div id="messages-container" class="flex-1 overflow-y-auto p-4 space-y-3 chat-scroll bg-gradient-to-b from-rose-50/30 via-white to-rose-50/40 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-950">
+            <div id="empty-chat-state" class="h-full flex flex-col items-center justify-center text-center px-6 py-10">
+                <div class="w-16 h-16 rounded-3xl bg-rose-100 dark:bg-rose-950/50 text-rose-500 flex items-center justify-center mb-3">
+                    <i data-lucide="message-circle-heart" class="w-8 h-8"></i>
+                </div>
+                <h3 class="font-serif text-lg font-semibold text-zinc-800 dark:text-zinc-200">Your Private Space is Ready</h3>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 max-w-xs mt-1.5 leading-relaxed">
+                    Send a sweet message or tap the heart button below to send a live floating heart nudge!
+                </p>
+            </div>
+        </div>
+
+        <!-- Clear Confirmation Modal -->
+        <div id="clear-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-zinc-900 border border-rose-200 dark:border-zinc-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl">
+                <div class="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center mb-4">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-base font-bold text-zinc-900 dark:text-white">Clear All Messages?</h3>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
+                    This will permanently delete all messages in this private room for both you and your partner.
+                </p>
+                <div class="mt-5 flex items-center justify-end gap-2">
+                    <button id="cancel-clear-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition">Cancel</button>
+                    <button id="confirm-clear-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-500/20 transition">Yes, Clear Chat</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Image Preview Modal -->
+        <div id="image-send-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-zinc-900 border border-rose-200/70 dark:border-zinc-800 rounded-3xl p-5 max-w-md w-full shadow-2xl flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+                        <i data-lucide="image" class="w-4 h-4 text-rose-500"></i>
+                        <span>Send Photo to Partner</span>
+                    </h3>
+                    <button id="cancel-image-btn" type="button" class="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="rounded-2xl overflow-hidden bg-zinc-100 dark:bg-zinc-950 border border-rose-100 dark:border-zinc-800 max-h-72 flex items-center justify-center">
+                    <img id="image-preview-el" src="" alt="Preview" class="max-h-72 w-auto object-contain">
+                </div>
+                <div class="flex items-center gap-2">
+                    <input id="image-caption-input" type="text" maxlength="140" placeholder="Add a sweet caption (optional)..."
+                        class="flex-1 px-4 py-2.5 rounded-2xl bg-rose-50/70 dark:bg-zinc-800 border border-rose-200/60 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm">
+                    <button id="confirm-send-image-btn" type="button" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white text-xs font-semibold shadow-md shadow-rose-500/25 flex items-center gap-1.5 transition">
+                        <span>Send</span>
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Lightbox Modal -->
+        <div id="lightbox-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4">
+            <div class="w-full max-w-3xl flex items-center justify-between mb-3 px-2">
+                <span id="lightbox-caption" class="text-xs sm:text-sm text-white/90 font-medium truncate pr-4">Shared Photo</span>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a id="lightbox-download-btn" href="#" download="OurSpace_Photo.jpg" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-medium flex items-center gap-1.5 transition">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Save</span>
+                    </a>
+                    <button id="close-lightbox-btn" type="button" class="p-2 rounded-xl bg-white/15 hover:bg-rose-600 text-white transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            <img id="lightbox-img" src="" alt="Full View" class="max-h-[80vh] max-w-full rounded-2xl shadow-2xl object-contain">
+        </div>
+
+        <!-- Incoming Video Call Modal -->
+        <div id="incoming-call-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/85 backdrop-blur-lg flex items-center justify-center p-4">
+            <div class="bg-zinc-900 border border-rose-500/30 rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl shadow-rose-500/20">
+                <div class="relative w-20 h-20 mx-auto mb-5">
+                    <span class="absolute inset-0 rounded-full bg-rose-500/30 animate-ping"></span>
+                    <div class="relative w-20 h-20 rounded-full bg-gradient-to-tr from-rose-500 to-pink-600 flex items-center justify-center text-white shadow-lg">
+                        <i data-lucide="video" class="w-9 h-9"></i>
+                    </div>
+                </div>
+                <p class="text-xs uppercase tracking-widest text-rose-400 font-semibold">Incoming Video Call</p>
+                <h3 id="incoming-caller-name" class="font-serif text-2xl font-semibold text-white mt-1">My Love</h3>
+                <p class="text-xs text-zinc-400 mt-1">Private End-to-End Video Room</p>
+                <div class="mt-8 flex items-center justify-center gap-6">
+                    <button id="decline-call-btn" type="button" class="flex flex-col items-center gap-1.5 group">
+                        <span class="w-14 h-14 rounded-full bg-red-600 group-hover:bg-red-700 text-white flex items-center justify-center shadow-lg shadow-red-600/30 transition transform group-active:scale-95">
+                            <i data-lucide="phone-off" class="w-6 h-6"></i>
+                        </span>
+                        <span class="text-xs text-zinc-400">Decline</span>
+                    </button>
+                    <button id="accept-call-btn" type="button" class="flex flex-col items-center gap-1.5 group">
+                        <span class="w-14 h-14 rounded-full bg-emerald-500 group-hover:bg-emerald-600 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30 transition transform group-active:scale-95 animate-bounce">
+                            <i data-lucide="phone" class="w-6 h-6"></i>
+                        </span>
+                        <span class="text-xs text-emerald-400 font-medium">Accept</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active 1-on-1 Video Call Overlay -->
+        <div id="active-call-overlay" class="hidden fixed inset-0 z-50 bg-zinc-950 flex flex-col justify-between overflow-hidden">
+            <div class="relative flex-1 flex items-center justify-center bg-zinc-900 overflow-hidden">
+                <video id="remote-video" autoplay playsinline class="w-full h-full object-cover"></video>
+
+                <div id="remote-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-gradient-to-b from-zinc-900/90 via-zinc-950/90 to-zinc-900/95">
+                    <div class="w-20 h-20 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-4 animate-pulse">
+                        <i data-lucide="heart" class="w-9 h-9 fill-rose-500/40"></i>
+                    </div>
+                    <h3 id="call-partner-label" class="font-serif text-xl text-white font-semibold">Calling Partner...</h3>
+                    <p id="call-status-subtext" class="text-xs text-zinc-400 max-w-xs mt-1.5 leading-relaxed">
+                        Waiting for your partner to join the video call in this room. Your camera preview is active!
+                    </p>
+                </div>
+
+                <div class="absolute top-4 left-4 right-4 flex items-center justify-between z-20">
+                    <div class="px-3.5 py-2 rounded-2xl bg-black/50 backdrop-blur-md border border-white/10 flex items-center gap-2.5 text-white">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="call-header-name" class="text-xs font-semibold">OurSpace Video</span>
+                        <span class="text-white/30">|</span>
+                        <span id="call-timer" class="text-xs font-mono text-rose-300">00:00</span>
+                    </div>
+                </div>
+
+                <div class="absolute bottom-4 right-4 w-28 h-40 sm:w-36 sm:h-48 rounded-2xl overflow-hidden bg-zinc-800 border-2 border-rose-500/60 shadow-2xl z-20">
+                    <video id="local-video" autoplay muted playsinline class="w-full h-full object-cover -scale-x-100"></video>
+                    <div id="local-cam-off-badge" class="hidden absolute inset-0 bg-zinc-900 flex flex-col items-center justify-center text-zinc-400 text-[10px] gap-1">
+                        <i data-lucide="video-off" class="w-5 h-5 text-rose-400"></i>
+                        <span>Cam Off</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-5 bg-zinc-950/95 border-t border-white/10 flex items-center justify-center gap-4 sm:gap-6 shrink-0 z-20">
+                <button id="toggle-mic-btn" type="button" title="Mute / Unmute Mic" class="w-12 h-12 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center transition">
+                    <i data-lucide="mic" class="w-5 h-5"></i>
+                </button>
+                <button id="toggle-cam-btn" type="button" title="Camera On / Off" class="w-12 h-12 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center transition">
+                    <i data-lucide="video" class="w-5 h-5"></i>
+                </button>
+                <button id="mirror-cam-btn" type="button" title="Flip / Mirror Self View" class="w-12 h-12 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center transition">
+                    <i data-lucide="flip-horizontal-2" class="w-5 h-5"></i>
+                </button>
+                <button id="end-call-btn" type="button" title="End Video Call" class="px-6 h-12 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs flex items-center gap-2 shadow-lg shadow-red-600/30 transition transform active:scale-95">
+                    <i data-lucide="phone-off" class="w-5 h-5"></i>
+                    <span>End</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Bottom Composer Bar -->
+        <form id="message-form" class="p-3 bg-white dark:bg-zinc-900 border-t border-rose-100 dark:border-zinc-800 flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <input id="image-file-input" type="file" accept="image/*" class="hidden">
+
+            <button id="attach-image-btn" type="button" title="Share Photo from Gallery"
+                class="p-3 rounded-2xl bg-rose-50 dark:bg-zinc-800 text-rose-500 hover:bg-rose-100 dark:hover:bg-zinc-700 transition transform active:scale-90 shrink-0">
+                <i data-lucide="image-plus" class="w-5 h-5"></i>
+            </button>
+
+            <button id="nudge-heart-btn" type="button" title="Send Floating Heart Nudge"
+                class="p-3 rounded-2xl bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-900/70 transition transform active:scale-90 shrink-0">
+                <i data-lucide="heart" class="w-5 h-5 fill-rose-500 text-rose-500"></i>
+            </button>
+
+            <input id="message-input" type="text" autocomplete="off" placeholder="Write something sweet..."
+                class="flex-1 min-w-0 px-4 py-3 rounded-2xl bg-rose-50/70 dark:bg-zinc-800 border border-rose-200/60 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm transition">
+
+            <button type="submit" aria-label="Send Message"
+                class="p-3 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white shadow-md shadow-rose-500/25 transition transform active:scale-95 shrink-0">
+                <i data-lucide="send" class="w-5 h-5"></i>
+            </button>
+        </form>
+    </section>
+
+    <!-- ==================== FIREBASE REAL-TIME & WEBRTC LOGIC ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, addDoc, deleteDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        lucide.createIcons();
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ourspace-couple-chat';
+
+        let app, auth, db;
+        let currentUser = null;
+        let nickname = '';
+        let roomCode = '';
+        let myMood = 'Missing you ❤️';
+        let unsubscribeMessages = null;
+        let unsubscribePresence = null;
+        let unsubscribeSignaling = null;
+        let lastSeenHeartTimestamp = Date.now();
+        let pendingCompressedImage = null;
+
+        let broadcastChannel = null;
+        let peerConnection = null;
+        let localStream = null;
+        let callTimerInterval = null;
+        let callSeconds = 0;
+        let isMicMuted = false;
+        let isCamOff = false;
+        let isLocalMirrored = true;
+        let incomingOfferPayload = null;
+        let processedSignalIds = new Set();
+
+        const rtcConfig = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+
+        const gateScreen = document.getElementById('gate-screen');
+        const chatScreen = document.getElementById('chat-screen');
+        const authStatusPill = document.getElementById('auth-status-pill');
+        const authStatusText = document.getElementById('auth-status-text');
+        const enterRoomBtn = document.getElementById('enter-room-btn');
+        const displayUid = document.getElementById('display-uid');
+        const joinForm = document.getElementById('join-form');
+        const nicknameInput = document.getElementById('nickname-input');
+        const roomCodeInput = document.getElementById('room-code-input');
+        const generateCodeBtn = document.getElementById('generate-code-btn');
+        const messagesContainer = document.getElementById('messages-container');
+        const emptyChatState = document.getElementById('empty-chat-state');
+        const messageForm = document.getElementById('message-form');
+        const messageInput = document.getElementById('message-input');
+        const nudgeHeartBtn = document.getElementById('nudge-heart-btn');
+        const partnerNameDisplay = document.getElementById('partner-name-display');
+        const partnerMoodDisplay = document.getElementById('partner-mood-display');
+        const partnerAvatar = document.getElementById('partner-avatar');
+        const partnerOnlineDot = document.getElementById('partner-online-dot');
+        const headerRoomCode = document.getElementById('header-room-code');
+        const copyPinBtn = document.getElementById('copy-pin-btn');
+        const leaveRoomBtn = document.getElementById('leave-room-btn');
+        const clearChatBtn = document.getElementById('clear-chat-btn');
+        const clearModal = document.getElementById('clear-modal');
+        const cancelClearBtn = document.getElementById('cancel-clear-btn');
+        const confirmClearBtn = document.getElementById('confirm-clear-btn');
+        const heartsLayer = document.getElementById('hearts-layer');
+
+        const attachImageBtn = document.getElementById('attach-image-btn');
+        const imageFileInput = document.getElementById('image-file-input');
+        const imageSendModal = document.getElementById('image-send-modal');
+        const imagePreviewEl = document.getElementById('image-preview-el');
+        const imageCaptionInput = document.getElementById('image-caption-input');
+        const cancelImageBtn = document.getElementById('cancel-image-btn');
+        const confirmSendImageBtn = document.getElementById('confirm-send-image-btn');
+        const lightboxModal = document.getElementById('lightbox-modal');
+        const lightboxImg = document.getElementById('lightbox-img');
+        const lightboxCaption = document.getElementById('lightbox-caption');
+        const lightboxDownloadBtn = document.getElementById('lightbox-download-btn');
+        const closeLightboxBtn = document.getElementById('close-lightbox-btn');
+
+        const startVideoCallBtn = document.getElementById('start-video-call-btn');
+        const incomingCallModal = document.getElementById('incoming-call-modal');
+        const incomingCallerName = document.getElementById('incoming-caller-name');
+        const acceptCallBtn = document.getElementById('accept-call-btn');
+        const declineCallBtn = document.getElementById('decline-call-btn');
+        const activeCallOverlay = document.getElementById('active-call-overlay');
+        const remoteVideo = document.getElementById('remote-video');
+        const localVideo = document.getElementById('local-video');
+        const remotePlaceholder = document.getElementById('remote-placeholder');
+        const callPartnerLabel = document.getElementById('call-partner-label');
+        const callStatusSubtext = document.getElementById('call-status-subtext');
+        const callHeaderName = document.getElementById('call-header-name');
+        const callTimer = document.getElementById('call-timer');
+        const toggleMicBtn = document.getElementById('toggle-mic-btn');
+        const toggleCamBtn = document.getElementById('toggle-cam-btn');
+        const mirrorCamBtn = document.getElementById('mirror-cam-btn');
+        const endCallBtn = document.getElementById('end-call-btn');
+        const localCamOffBadge = document.getElementById('local-cam-off-badge');
+
+        function showToast(message, type = 'rose') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error'
+                ? 'bg-red-600 text-white'
+                : 'bg-zinc-900 dark:bg-rose-600 text-white';
+            toast.className = `${bgClass} px-4 py-2.5 rounded-2xl text-xs font-medium shadow-xl text-center transition-all duration-300 opacity-0 translate-y-2`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', 'translate-y-2');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        function spawnFloatingHearts(count = 6) {
+            const heartIcons = ['❤️', '💖', '💕', '💗', '💓'];
+            for (let i = 0; i < count; i++) {
+                setTimeout(() => {
+                    const el = document.createElement('div');
+                    el.className = 'floating-heart text-2xl sm:text-3xl select-none';
+                    el.textContent = heartIcons[Math.floor(Math.random() * heartIcons.length)];
+                    el.style.left = `${15 + Math.random() * 70}%`;
+                    heartsLayer.appendChild(el);
+                    setTimeout(() => el.remove(), 2500);
+                }, i * 140);
+            }
+        }
+
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+        }
+
+        document.getElementById('gate-theme-btn').addEventListener('click', toggleTheme);
+        document.getElementById('chat-theme-btn').addEventListener('click', toggleTheme);
+
+        generateCodeBtn.addEventListener('click', () => {
+            const randomPin = Math.floor(100000 + Math.random() * 900000).toString();
+            roomCodeInput.value = randomPin;
+            showToast(`Generated Secret PIN: ${randomPin}`);
+        });
+
+        copyPinBtn.addEventListener('click', () => {
+            const tempInput = document.createElement('input');
+            tempInput.value = roomCode;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(`Room PIN "${roomCode}" copied!`);
+        });
+
+        async function initFirebase() {
             const localFirebaseConfig = {
                 apiKey: "AIzaSyADgv64CqJc-3kSPNmkKh8BU8jnjKW_c70",
                 authDomain: "bunty-48a12.firebaseapp.com",
@@ -8,7 +560,9 @@ async function initFirebase() {
                 appId: "1:335366349405:web:ae9872df59c13e98d063b4"
             };
 
-            const activeConfig = firebaseConfig || localFirebaseConfig;
+            const activeConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+                ? JSON.parse(__firebase_config)
+                : localFirebaseConfig;
 
             try {
                 app = initializeApp(activeConfig);
@@ -36,3 +590,730 @@ async function initFirebase() {
                 showToast('Authentication failed', 'error');
             }
         }
+
+        joinForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser) {
+                showToast('Still connecting, please wait...', 'error');
+                return;
+            }
+
+            const rawName = nicknameInput.value.trim();
+            const rawCode = roomCodeInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+            if (!rawName || rawCode.length < 4) {
+                showToast('Enter a nickname and at least 4-character PIN', 'error');
+                return;
+            }
+
+            nickname = rawName;
+            roomCode = rawCode;
+            headerRoomCode.textContent = roomCode;
+
+            gateScreen.classList.add('hidden');
+            chatScreen.classList.remove('hidden');
+            chatScreen.classList.add('flex');
+
+            updateActiveMoodUI();
+            await updateMyPresence();
+            subscribeToRoomData();
+        });
+
+        async function updateMyPresence(extraData = {}) {
+            if (!currentUser || !roomCode) return;
+            try {
+                const presenceRef = doc(db, 'artifacts', appId, 'public', 'data', `couple_presence_${roomCode}`, currentUser.uid);
+                await setDoc(presenceRef, {
+                    uid: currentUser.uid,
+                    nickname: nickname,
+                    mood: myMood,
+                    online: true,
+                    updatedAt: Date.now(),
+                    ...extraData
+                }, { merge: true });
+            } catch (err) {
+                console.error('Presence update failed:', err);
+            }
+        }
+
+        document.querySelectorAll('.mood-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                myMood = btn.dataset.mood;
+                updateActiveMoodUI();
+                await updateMyPresence();
+                showToast(`Mood updated: ${myMood}`);
+            });
+        });
+
+        function updateActiveMoodUI() {
+            document.querySelectorAll('.mood-btn').forEach((btn) => {
+                if (btn.dataset.mood === myMood) {
+                    btn.classList.add('bg-rose-500', 'text-white', 'border-rose-500', 'dark:bg-rose-600');
+                    btn.classList.remove('bg-white', 'dark:bg-zinc-800');
+                } else {
+                    btn.classList.remove('bg-rose-500', 'text-white', 'border-rose-500', 'dark:bg-rose-600');
+                    btn.classList.add('bg-white', 'dark:bg-zinc-800');
+                }
+            });
+        }
+
+        function subscribeToRoomData() {
+            if (!currentUser || !roomCode) return;
+
+            if (broadcastChannel) broadcastChannel.close();
+            broadcastChannel = new BroadcastChannel(`ourspace_rtc_${roomCode}`);
+            broadcastChannel.onmessage = (event) => {
+                handleIncomingSignal(event.data);
+            };
+
+            const presenceCol = collection(db, 'artifacts', appId, 'public', 'data', `couple_presence_${roomCode}`);
+            unsubscribePresence = onSnapshot(presenceCol, (snapshot) => {
+                let partner = null;
+                snapshot.forEach((docSnap) => {
+                    const data = docSnap.data();
+                    if (data.uid !== currentUser.uid) {
+                        partner = data;
+                    }
+                });
+
+                if (partner) {
+                    partnerNameDisplay.textContent = partner.nickname || 'My Love';
+                    partnerAvatar.textContent = (partner.nickname || 'L').charAt(0).toUpperCase();
+                    partnerMoodDisplay.textContent = partner.mood || 'Connected ❤️';
+                    if (partner.online) {
+                        partnerOnlineDot.className = 'absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-900 pulse-dot';
+                    } else {
+                        partnerOnlineDot.className = 'absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-zinc-400 border-2 border-white dark:border-zinc-900';
+                    }
+
+                    if (partner.lastHeartAt && partner.lastHeartAt > lastSeenHeartTimestamp) {
+                        lastSeenHeartTimestamp = partner.lastHeartAt;
+                        spawnFloatingHearts(8);
+                        showToast(`${partner.nickname} sent you a heart! ❤️`);
+                    }
+                } else {
+                    partnerNameDisplay.textContent = 'Waiting for partner...';
+                    partnerMoodDisplay.textContent = `Share PIN "${roomCode}" to connect`;
+                    partnerOnlineDot.className = 'absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-zinc-300 dark:bg-zinc-600 border-2 border-white dark:border-zinc-900';
+                }
+            }, (error) => {
+                console.error('Presence listener error:', error);
+            });
+
+            const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', `couple_msgs_${roomCode}`);
+            unsubscribeMessages = onSnapshot(messagesCol, (snapshot) => {
+                const msgs = [];
+                snapshot.forEach((docSnap) => {
+                    msgs.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                msgs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                renderMessages(msgs);
+            }, (error) => {
+                console.error('Messages listener error:', error);
+                showToast('Error syncing messages', 'error');
+            });
+
+            const signalsCol = collection(db, 'artifacts', appId, 'public', 'data', `couple_rtc_${roomCode}`);
+            unsubscribeSignaling = onSnapshot(signalsCol, (snapshot) => {
+                snapshot.docChanges().forEach((change) => {
+                    if (change.type === 'added') {
+                        const signal = { id: change.doc.id, ...change.doc.data() };
+                        handleIncomingSignal(signal);
+                    }
+                });
+            }, (error) => {
+                console.error('Signaling listener error:', error);
+            });
+        }
+
+        function renderMessages(msgs) {
+            if (msgs.length === 0) {
+                messagesContainer.innerHTML = '';
+                messagesContainer.appendChild(emptyChatState);
+                emptyChatState.classList.remove('hidden');
+                return;
+            }
+
+            emptyChatState.classList.add('hidden');
+            messagesContainer.innerHTML = '';
+
+            msgs.forEach((msg) => {
+                const isMe = msg.senderId === currentUser.uid;
+                const timeStr = msg.createdAt
+                    ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    : '';
+
+                if (msg.type === 'heart_nudge') {
+                    const nudgeRow = document.createElement('div');
+                    nudgeRow.className = 'flex justify-center my-2';
+                    nudgeRow.innerHTML = `
+                        <div class="px-3.5 py-1.5 rounded-full bg-rose-100/80 dark:bg-rose-950/60 border border-rose-200/70 dark:border-rose-800/60 text-xs text-rose-600 dark:text-rose-300 flex items-center gap-1.5 shadow-xs">
+                            <span>💖</span>
+                            <span class="font-medium">${isMe ? 'You' : escapeHtml(msg.senderName)} sent a love nudge</span>
+                            <span class="text-[10px] opacity-70">• ${timeStr}</span>
+                        </div>
+                    `;
+                    messagesContainer.appendChild(nudgeRow);
+                    return;
+                }
+
+                if (msg.type === 'call_event') {
+                    const callRow = document.createElement('div');
+                    callRow.className = 'flex justify-center my-2';
+                    callRow.innerHTML = `
+                        <div class="px-3.5 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800/90 border border-zinc-200/80 dark:border-zinc-700 text-xs text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
+                            <span>📹</span>
+                            <span class="font-medium">${escapeHtml(msg.text)}</span>
+                            <span class="text-[10px] opacity-70">• ${timeStr}</span>
+                        </div>
+                    `;
+                    messagesContainer.appendChild(callRow);
+                    return;
+                }
+
+                if (msg.type === 'image' && msg.imageData) {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = `flex items-end gap-2 ${isMe ? 'justify-end' : 'justify-start'}`;
+                    const initial = (msg.senderName || '?').charAt(0).toUpperCase();
+                    const captionHtml = msg.caption
+                        ? `<p class="text-xs px-3 py-2 ${isMe ? 'text-white' : 'text-zinc-800 dark:text-zinc-100'}">${escapeHtml(msg.caption)}</p>`
+                        : '';
+
+                    if (isMe) {
+                        wrapper.innerHTML = `
+                            <div class="max-w-[75%] sm:max-w-[62%] flex flex-col items-end">
+                                <div class="p-1.5 rounded-2xl rounded-br-sm bg-gradient-to-br from-rose-500 to-pink-600 shadow-md shadow-rose-500/15 overflow-hidden">
+                                    <img src="${msg.imageData}" alt="Shared photo" class="chat-shared-img rounded-xl max-h-64 w-auto object-cover cursor-pointer hover:opacity-95 transition">
+                                    ${captionHtml}
+                                </div>
+                                <span class="text-[10px] text-zinc-400 mt-1 pr-1">You • ${timeStr}</span>
+                            </div>
+                        `;
+                    } else {
+                        wrapper.innerHTML = `
+                            <div class="w-7 h-7 rounded-xl bg-rose-200 dark:bg-zinc-800 text-rose-700 dark:text-rose-300 font-bold text-xs flex items-center justify-center shrink-0 mb-4">
+                                ${escapeHtml(initial)}
+                            </div>
+                            <div class="max-w-[75%] sm:max-w-[62%] flex flex-col items-start">
+                                <span class="text-[11px] font-medium text-rose-500 dark:text-rose-400 ml-1 mb-0.5">${escapeHtml(msg.senderName || 'Partner')}</span>
+                                <div class="p-1.5 rounded-2xl rounded-bl-sm bg-white dark:bg-zinc-800 border border-rose-100 dark:border-zinc-700 shadow-xs overflow-hidden">
+                                    <img src="${msg.imageData}" alt="Shared photo" class="chat-shared-img rounded-xl max-h-64 w-auto object-cover cursor-pointer hover:opacity-95 transition">
+                                    ${captionHtml}
+                                </div>
+                                <span class="text-[10px] text-zinc-400 mt-1 pl-1">${timeStr}</span>
+                            </div>
+                        `;
+                    }
+
+                    const imgEl = wrapper.querySelector('.chat-shared-img');
+                    imgEl.addEventListener('click', () => {
+                        openLightbox(msg.imageData, msg.caption || `Photo from ${isMe ? 'You' : msg.senderName}`);
+                    });
+
+                    messagesContainer.appendChild(wrapper);
+                    return;
+                }
+
+                const wrapper = document.createElement('div');
+                wrapper.className = `flex items-end gap-2 ${isMe ? 'justify-end' : 'justify-start'}`;
+                const initial = (msg.senderName || '?').charAt(0).toUpperCase();
+
+                if (isMe) {
+                    wrapper.innerHTML = `
+                        <div class="max-w-[78%] sm:max-w-[70%] flex flex-col items-end">
+                            <div class="px-4 py-2.5 rounded-2xl rounded-br-sm bg-gradient-to-br from-rose-500 to-pink-600 text-white text-sm shadow-md shadow-rose-500/15 break-words">
+                                ${escapeHtml(msg.text)}
+                            </div>
+                            <span class="text-[10px] text-zinc-400 mt-1 pr-1">You • ${timeStr}</span>
+                        </div>
+                    `;
+                } else {
+                    wrapper.innerHTML = `
+                        <div class="w-7 h-7 rounded-xl bg-rose-200 dark:bg-zinc-800 text-rose-700 dark:text-rose-300 font-bold text-xs flex items-center justify-center shrink-0 mb-4">
+                            ${escapeHtml(initial)}
+                        </div>
+                        <div class="max-w-[78%] sm:max-w-[70%] flex flex-col items-start">
+                            <span class="text-[11px] font-medium text-rose-500 dark:text-rose-400 ml-1 mb-0.5">${escapeHtml(msg.senderName || 'Partner')}</span>
+                            <div class="px-4 py-2.5 rounded-2xl rounded-bl-sm bg-white dark:bg-zinc-800 border border-rose-100 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 text-sm shadow-xs break-words">
+                                ${escapeHtml(msg.text)}
+                            </div>
+                            <span class="text-[10px] text-zinc-400 mt-1 pl-1">${timeStr}</span>
+                        </div>
+                    `;
+                }
+
+                messagesContainer.appendChild(wrapper);
+            });
+
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        attachImageBtn.addEventListener('click', () => {
+            imageFileInput.click();
+        });
+
+        imageFileInput.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                showToast('Please select a valid image file', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxDim = 800;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > maxDim || height > maxDim) {
+                        if (width > height) {
+                            height = Math.round((height * maxDim) / width);
+                            width = maxDim;
+                        } else {
+                            width = Math.round((width * maxDim) / height);
+                            height = maxDim;
+                        }
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    pendingCompressedImage = canvas.toDataURL('image/jpeg', 0.72);
+                    imagePreviewEl.src = pendingCompressedImage;
+                    imageCaptionInput.value = '';
+                    imageSendModal.classList.remove('hidden');
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+            imageFileInput.value = '';
+        });
+
+        cancelImageBtn.addEventListener('click', () => {
+            imageSendModal.classList.add('hidden');
+            pendingCompressedImage = null;
+        });
+
+        confirmSendImageBtn.addEventListener('click', async () => {
+            if (!pendingCompressedImage || !currentUser || !roomCode) return;
+
+            const caption = imageCaptionInput.value.trim();
+            const imageDataToSend = pendingCompressedImage;
+
+            imageSendModal.classList.add('hidden');
+            pendingCompressedImage = null;
+
+            try {
+                const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', `couple_msgs_${roomCode}`);
+                await addDoc(messagesCol, {
+                    type: 'image',
+                    imageData: imageDataToSend,
+                    caption: caption,
+                    senderId: currentUser.uid,
+                    senderName: nickname,
+                    createdAt: Date.now()
+                });
+                showToast('Photo sent ❤️');
+            } catch (err) {
+                console.error('Send image error:', err);
+                showToast('Photo too large or network error', 'error');
+            }
+        });
+
+        function openLightbox(src, captionText) {
+            lightboxImg.src = src;
+            lightboxCaption.textContent = captionText;
+            lightboxDownloadBtn.href = src;
+            lightboxModal.classList.remove('hidden');
+        }
+
+        closeLightboxBtn.addEventListener('click', () => {
+            lightboxModal.classList.add('hidden');
+            lightboxImg.src = '';
+        });
+
+        lightboxModal.addEventListener('click', (e) => {
+            if (e.target === lightboxModal) {
+                lightboxModal.classList.add('hidden');
+            }
+        });
+
+        async function sendSignal(payload) {
+            if (!currentUser || !roomCode) return;
+            const signalPacket = {
+                ...payload,
+                signalId: `${currentUser.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                senderId: currentUser.uid,
+                senderName: nickname,
+                createdAt: Date.now()
+            };
+            processedSignalIds.add(signalPacket.signalId);
+
+            if (broadcastChannel) {
+                broadcastChannel.postMessage(signalPacket);
+            }
+
+            try {
+                const signalsCol = collection(db, 'artifacts', appId, 'public', 'data', `couple_rtc_${roomCode}`);
+                await addDoc(signalsCol, signalPacket);
+            } catch (err) {
+                console.error('Signal send error:', err);
+            }
+        }
+
+        async function logCallEventToChat(eventText) {
+            if (!currentUser || !roomCode) return;
+            try {
+                const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', `couple_msgs_${roomCode}`);
+                await addDoc(messagesCol, {
+                    type: 'call_event',
+                    text: eventText,
+                    senderId: currentUser.uid,
+                    senderName: nickname,
+                    createdAt: Date.now()
+                });
+            } catch (err) {
+                console.error('Call event log error:', err);
+            }
+        }
+
+        async function setupLocalMedia() {
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                localVideo.srcObject = localStream;
+                localCamOffBadge.classList.add('hidden');
+                return true;
+            } catch (err) {
+                console.warn('Camera/Mic permission blocked or unavailable:', err);
+                showToast('Camera/Mic blocked — running in preview mode', 'error');
+                localCamOffBadge.classList.remove('hidden');
+                return false;
+            }
+        }
+
+        function createPeerConnection() {
+            if (peerConnection) {
+                peerConnection.close();
+            }
+            peerConnection = new RTCPeerConnection(rtcConfig);
+
+            if (localStream) {
+                localStream.getTracks().forEach((track) => {
+                    peerConnection.addTrack(track, localStream);
+                });
+            }
+
+            peerConnection.ontrack = (event) => {
+                if (event.streams && event.streams[0]) {
+                    remoteVideo.srcObject = event.streams[0];
+                    remotePlaceholder.classList.add('hidden');
+                }
+            };
+
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    sendSignal({
+                        type: 'ice-candidate',
+                        candidate: event.candidate.toJSON()
+                    });
+                }
+            };
+
+            peerConnection.onconnectionstatechange = () => {
+                if (peerConnection.connectionState === 'connected') {
+                    remotePlaceholder.classList.add('hidden');
+                    startCallTimer();
+                } else if (peerConnection.connectionState === 'disconnected' || peerConnection.connectionState === 'failed') {
+                    endVideoCall(false);
+                }
+            };
+        }
+
+        function startCallTimer() {
+            if (callTimerInterval) return;
+            callSeconds = 0;
+            callTimer.textContent = '00:00';
+            callTimerInterval = setInterval(() => {
+                callSeconds++;
+                const mins = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+                const secs = String(callSeconds % 60).padStart(2, '0');
+                callTimer.textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function stopCallTimer() {
+            if (callTimerInterval) {
+                clearInterval(callTimerInterval);
+                callTimerInterval = null;
+            }
+            const durationStr = callTimer.textContent;
+            callSeconds = 0;
+            callTimer.textContent = '00:00';
+            return durationStr;
+        }
+
+        startVideoCallBtn.addEventListener('click', async () => {
+            if (!currentUser || !roomCode) return;
+
+            activeCallOverlay.classList.remove('hidden');
+            remotePlaceholder.classList.remove('hidden');
+            callPartnerLabel.textContent = `Calling ${partnerNameDisplay.textContent}...`;
+            callStatusSubtext.textContent = 'Ringing your partner... Make sure they also have this room open!';
+            callHeaderName.textContent = partnerNameDisplay.textContent;
+
+            await setupLocalMedia();
+            createPeerConnection();
+
+            try {
+                const offer = await peerConnection.createOffer();
+                await peerConnection.setLocalDescription(offer);
+                await sendSignal({
+                    type: 'offer',
+                    sdp: offer.sdp
+                });
+                await logCallEventToChat(`${nickname} started a video call`);
+            } catch (err) {
+                console.error('Offer creation error:', err);
+            }
+        });
+
+        async function handleIncomingSignal(signal) {
+            if (!signal || !currentUser || signal.senderId === currentUser.uid) return;
+            if (signal.signalId && processedSignalIds.has(signal.signalId)) return;
+            if (signal.signalId) processedSignalIds.add(signal.signalId);
+
+            if (signal.createdAt && Date.now() - signal.createdAt > 25000) return;
+
+            if (signal.type === 'offer') {
+                incomingOfferPayload = signal;
+                incomingCallerName.textContent = signal.senderName || 'Your Partner';
+                incomingCallModal.classList.remove('hidden');
+            } else if (signal.type === 'answer' && peerConnection) {
+                try {
+                    await peerConnection.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: signal.sdp }));
+                    remotePlaceholder.classList.add('hidden');
+                    startCallTimer();
+                } catch (err) {
+                    console.error('Error setting remote answer:', err);
+                }
+            } else if (signal.type === 'ice-candidate' && peerConnection && signal.candidate) {
+                try {
+                    await peerConnection.addIceCandidate(new RTCIceCandidate(signal.candidate));
+                } catch (err) {
+                    console.error('Error adding ICE candidate:', err);
+                }
+            } else if (signal.type === 'hangup') {
+                incomingCallModal.classList.add('hidden');
+                showToast(`${signal.senderName || 'Partner'} ended the call`);
+                endVideoCall(false);
+            }
+        }
+
+        acceptCallBtn.addEventListener('click', async () => {
+            incomingCallModal.classList.add('hidden');
+            if (!incomingOfferPayload) return;
+
+            activeCallOverlay.classList.remove('hidden');
+            remotePlaceholder.classList.remove('hidden');
+            callPartnerLabel.textContent = incomingOfferPayload.senderName || 'Partner';
+            callHeaderName.textContent = incomingOfferPayload.senderName || 'Partner';
+
+            await setupLocalMedia();
+            createPeerConnection();
+
+            try {
+                await peerConnection.setRemoteDescription(new RTCSessionDescription({
+                    type: 'offer',
+                    sdp: incomingOfferPayload.sdp
+                }));
+                const answer = await peerConnection.createAnswer();
+                await peerConnection.setLocalDescription(answer);
+                await sendSignal({
+                    type: 'answer',
+                    sdp: answer.sdp
+                });
+                startCallTimer();
+            } catch (err) {
+                console.error('Accept call error:', err);
+            }
+        });
+
+        declineCallBtn.addEventListener('click', async () => {
+            incomingCallModal.classList.add('hidden');
+            incomingOfferPayload = null;
+            await sendSignal({ type: 'hangup' });
+        });
+
+        async function endVideoCall(notifyPartner = true) {
+            const finalDuration = stopCallTimer();
+            activeCallOverlay.classList.add('hidden');
+            incomingCallModal.classList.add('hidden');
+            remoteVideo.srcObject = null;
+            localVideo.srcObject = null;
+
+            if (localStream) {
+                localStream.getTracks().forEach((t) => t.stop());
+                localStream = null;
+            }
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+
+            isMicMuted = false;
+            isCamOff = false;
+
+            if (notifyPartner) {
+                await sendSignal({ type: 'hangup' });
+                await logCallEventToChat(`Video call ended (${finalDuration})`);
+            }
+        }
+
+        endCallBtn.addEventListener('click', () => endVideoCall(true));
+
+        toggleMicBtn.addEventListener('click', () => {
+            isMicMuted = !isMicMuted;
+            if (localStream) {
+                localStream.getAudioTracks().forEach((track) => {
+                    track.enabled = !isMicMuted;
+                });
+            }
+            toggleMicBtn.classList.toggle('bg-red-600', isMicMuted);
+            toggleMicBtn.classList.toggle('bg-zinc-800', !isMicMuted);
+            toggleMicBtn.innerHTML = isMicMuted
+                ? `<i data-lucide="mic-off" class="w-5 h-5"></i>`
+                : `<i data-lucide="mic" class="w-5 h-5"></i>`;
+            lucide.createIcons();
+        });
+
+        toggleCamBtn.addEventListener('click', () => {
+            isCamOff = !isCamOff;
+            if (localStream) {
+                localStream.getVideoTracks().forEach((track) => {
+                    track.enabled = !isCamOff;
+                });
+            }
+            localCamOffBadge.classList.toggle('hidden', !isCamOff);
+            toggleCamBtn.classList.toggle('bg-red-600', isCamOff);
+            toggleCamBtn.classList.toggle('bg-zinc-800', !isCamOff);
+            toggleCamBtn.innerHTML = isCamOff
+                ? `<i data-lucide="video-off" class="w-5 h-5"></i>`
+                : `<i data-lucide="video" class="w-5 h-5"></i>`;
+            lucide.createIcons();
+        });
+
+        mirrorCamBtn.addEventListener('click', () => {
+            isLocalMirrored = !isLocalMirrored;
+            localVideo.classList.toggle('-scale-x-100', isLocalMirrored);
+        });
+
+        messageForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || !roomCode) return;
+
+            const text = messageInput.value.trim();
+            if (!text) return;
+
+            messageInput.value = '';
+
+            try {
+                const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', `couple_msgs_${roomCode}`);
+                await addDoc(messagesCol, {
+                    type: 'text',
+                    text: text,
+                    senderId: currentUser.uid,
+                    senderName: nickname,
+                    createdAt: Date.now()
+                });
+            } catch (err) {
+                console.error('Send message error:', err);
+                showToast('Could not send message', 'error');
+            }
+        });
+
+        nudgeHeartBtn.addEventListener('click', async () => {
+            if (!currentUser || !roomCode) return;
+
+            spawnFloatingHearts(7);
+            const now = Date.now();
+            lastSeenHeartTimestamp = now;
+
+            try {
+                await updateMyPresence({ lastHeartAt: now });
+                const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', `couple_msgs_${roomCode}`);
+                await addDoc(messagesCol, {
+                    type: 'heart_nudge',
+                    senderId: currentUser.uid,
+                    senderName: nickname,
+                    createdAt: now
+                });
+            } catch (err) {
+                console.error('Heart nudge error:', err);
+            }
+        });
+
+        clearChatBtn.addEventListener('click', () => {
+            clearModal.classList.remove('hidden');
+        });
+
+        cancelClearBtn.addEventListener('click', () => {
+            clearModal.classList.add('hidden');
+        });
+
+        confirmClearBtn.addEventListener('click', async () => {
+            clearModal.classList.add('hidden');
+            if (!currentUser || !roomCode) return;
+
+            try {
+                const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', `couple_msgs_${roomCode}`);
+                const snapshot = await getDocs(messagesCol);
+                const deletePromises = [];
+                snapshot.forEach((docSnap) => {
+                    deletePromises.push(deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `couple_msgs_${roomCode}`, docSnap.id)));
+                });
+                await Promise.all(deletePromises);
+                showToast('Chat history cleared');
+            } catch (err) {
+                console.error('Clear chat error:', err);
+                showToast('Failed to clear chat', 'error');
+            }
+        });
+
+        leaveRoomBtn.addEventListener('click', async () => {
+            await endVideoCall(false);
+            await updateMyPresence({ online: false });
+            if (unsubscribeMessages) unsubscribeMessages();
+            if (unsubscribePresence) unsubscribePresence();
+            if (unsubscribeSignaling) unsubscribeSignaling();
+            if (broadcastChannel) broadcastChannel.close();
+
+            chatScreen.classList.add('hidden');
+            chatScreen.classList.remove('flex');
+            gateScreen.classList.remove('hidden');
+            showToast('Room locked');
+        });
+
+        window.addEventListener('beforeunload', () => {
+            if (currentUser && roomCode) {
+                updateMyPresence({ online: false });
+            }
+        });
+
+        initFirebase();
+    </script>
+</body>
+</html>
