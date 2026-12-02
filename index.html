@@ -114,10 +114,13 @@
                 </button>
             </div>
 
-            <div class="mb-6">
-                <h2 class="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Enter Your Private Room</h2>
-                <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                    Only the two of you with the same <span class="text-rose-500 font-medium">Secret Room Code</span> can read and send messages here.
+            <div class="mb-5">
+                <div class="flex items-center justify-between">
+                    <h2 id="gate-heading" class="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Join With Invite PIN</h2>
+                    <span id="host-badge" class="hidden px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold uppercase tracking-wider">Host Mode</span>
+                </div>
+                <p id="gate-subtext" class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                    Enter the <span class="text-rose-500 font-medium">Invite Room PIN</span> shared with you to enter this private space.
                 </p>
             </div>
 
@@ -126,41 +129,62 @@
                 <span id="auth-status-text">Securing private session...</span>
             </div>
 
+            <!-- Host Passkey Unlock Box (Hidden by default) -->
+            <div id="host-unlock-box" class="hidden mb-4 p-3.5 rounded-2xl bg-rose-50/90 dark:bg-zinc-800/90 border border-rose-200 dark:border-zinc-700 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Verify Owner Passkey
+                    </span>
+                    <button type="button" id="close-host-box-btn" class="text-zinc-400 hover:text-zinc-600 text-xs">Cancel</button>
+                </div>
+                <div class="flex gap-2">
+                    <input id="host-passkey-input" type="password" placeholder="Enter Host Passkey..."
+                        class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-rose-200 dark:border-zinc-700 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    <button type="button" id="verify-host-btn" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">
+                        Unlock
+                    </button>
+                </div>
+            </div>
+
             <form id="join-form" class="space-y-4">
                 <div>
                     <label for="nickname-input" class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">Your Nickname</label>
                     <div class="relative">
                         <i data-lucide="user-heart" class="w-4 h-4 text-rose-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                        <input id="nickname-input" type="text" required maxlength="24" placeholder="e.g., Bujji, Kannaya, Alex..."
+                        <input id="nickname-input" type="text" required maxlength="24" placeholder="e.g., Bujji, Kannaya..."
                             class="w-full pl-10 pr-4 py-3 rounded-2xl bg-rose-50/50 dark:bg-zinc-800/80 border border-rose-200/80 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm transition">
                     </div>
                 </div>
 
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
-                        <label for="room-code-input" class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Secret Room PIN / Code</label>
-                        <button type="button" id="generate-code-btn" class="text-xs font-medium text-rose-500 hover:text-rose-600 flex items-center gap-1">
-                            <i data-lucide="sparkles" class="w-3 h-3"></i> Generate 6-Digit PIN
+                        <label for="room-code-input" class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Secret Room PIN</label>
+                        <!-- ONLY VISIBLE IN HOST MODE -->
+                        <button type="button" id="generate-code-btn" class="hidden text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1 bg-rose-100 dark:bg-rose-950/60 px-2.5 py-1 rounded-full transition">
+                            <i data-lucide="sparkles" class="w-3 h-3"></i> Generate Invite PIN
                         </button>
                     </div>
                     <div class="relative">
                         <i data-lucide="lock" class="w-4 h-4 text-rose-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                        <input id="room-code-input" type="text" required minlength="4" maxlength="16" placeholder="e.g., 143256"
+                        <input id="room-code-input" type="text" required minlength="4" maxlength="16" placeholder="Enter Invite PIN..."
                             class="w-full pl-10 pr-4 py-3 rounded-2xl bg-rose-50/50 dark:bg-zinc-800/80 border border-rose-200/80 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm font-mono tracking-widest uppercase transition">
                     </div>
-                    <p class="text-[11px] text-zinc-400 mt-1.5">Share this exact code with your partner so you both join the same space.</p>
+                    <p id="pin-helper-text" class="text-[11px] text-zinc-400 mt-1.5">Only PINs created by the room owner can be unlocked.</p>
                 </div>
 
                 <button id="enter-room-btn" type="submit" disabled
                     class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-rose-500/25 flex items-center justify-center gap-2 transition transform active:scale-[0.99]">
-                    <span>Unlock Our Space</span>
+                    <span id="enter-btn-label">Join Private Room</span>
                     <i data-lucide="arrow-right" class="w-4 h-4"></i>
                 </button>
             </form>
 
             <div class="mt-6 pt-4 border-t border-rose-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-400">
-                <span>Encrypted Real-Time Sync</span>
-                <span id="display-uid" class="font-mono truncate max-w-[160px]" title="Your Session ID">Connecting...</span>
+                <button type="button" id="toggle-host-mode-btn" class="text-rose-500 hover:underline font-medium flex items-center gap-1">
+                    <i data-lucide="key" class="w-3 h-3"></i>
+                    <span id="host-toggle-label">Owner Mode</span>
+                </button>
+                <span id="display-uid" class="font-mono truncate max-w-[150px]" title="Your Session ID">Connecting...</span>
             </div>
         </div>
     </main>
@@ -180,18 +204,21 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2">
                         <h2 id="partner-name-display" class="font-semibold text-sm sm:text-base text-zinc-900 dark:text-white truncate">Waiting for partner...</h2>
-                        <button id="copy-pin-btn" type="button" title="Copy Room PIN" class="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-zinc-800 border border-rose-200/70 dark:border-zinc-700 text-[11px] font-mono text-rose-600 dark:text-rose-400 flex items-center gap-1 hover:bg-rose-100 transition shrink-0">
+                        <button id="copy-pin-btn" type="button" title="Copy Invite PIN" class="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-zinc-800 border border-rose-200/70 dark:border-zinc-700 text-[11px] font-mono text-rose-600 dark:text-rose-400 flex items-center gap-1 hover:bg-rose-100 transition shrink-0">
                             <i data-lucide="key-round" class="w-3 h-3"></i>
                             <span id="header-room-code">------</span>
                         </button>
                     </div>
                     <p id="partner-mood-display" class="text-xs text-rose-500 dark:text-rose-400 truncate mt-0.5">
-                        Share the PIN above to invite your love ✨
+                        Share the Invite PIN above with your partner ✨
                     </p>
                 </div>
             </div>
 
             <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                <button id="share-invite-btn" type="button" title="Copy Invite Link + PIN" class="hidden p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                </button>
                 <button id="start-video-call-btn" type="button" title="Start 1-on-1 Video Call" class="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500 hover:text-white transition">
                     <i data-lucide="video" class="w-4 h-4"></i>
                 </button>
@@ -398,14 +425,19 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, addDoc, deleteDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, setDoc, addDoc, deleteDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         lucide.createIcons();
+
+        // ==================== OWNER PASSKEY CONFIG ====================
+        // Change this secret passkey if you want a different Owner password:
+        const HOST_SECRET_KEY = "BUNTY143";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'ourspace-couple-chat';
 
         let app, auth, db;
         let currentUser = null;
+        let isHostVerified = false;
         let nickname = '';
         let roomCode = '';
         let myMood = 'Missing you ❤️';
@@ -438,11 +470,26 @@
         const authStatusPill = document.getElementById('auth-status-pill');
         const authStatusText = document.getElementById('auth-status-text');
         const enterRoomBtn = document.getElementById('enter-room-btn');
+        const enterBtnLabel = document.getElementById('enter-btn-label');
         const displayUid = document.getElementById('display-uid');
         const joinForm = document.getElementById('join-form');
         const nicknameInput = document.getElementById('nickname-input');
         const roomCodeInput = document.getElementById('room-code-input');
         const generateCodeBtn = document.getElementById('generate-code-btn');
+        const gateHeading = document.getElementById('gate-heading');
+        const gateSubtext = document.getElementById('gate-subtext');
+        const hostBadge = document.getElementById('host-badge');
+        const pinHelperText = document.getElementById('pin-helper-text');
+
+        // Host Unlock Elements
+        const toggleHostModeBtn = document.getElementById('toggle-host-mode-btn');
+        const hostToggleLabel = document.getElementById('host-toggle-label');
+        const hostUnlockBox = document.getElementById('host-unlock-box');
+        const closeHostBoxBtn = document.getElementById('close-host-box-btn');
+        const hostPasskeyInput = document.getElementById('host-passkey-input');
+        const verifyHostBtn = document.getElementById('verify-host-btn');
+        const shareInviteBtn = document.getElementById('share-invite-btn');
+
         const messagesContainer = document.getElementById('messages-container');
         const emptyChatState = document.getElementById('empty-chat-state');
         const messageForm = document.getElementById('message-form');
@@ -493,6 +540,13 @@
         const endCallBtn = document.getElementById('end-call-btn');
         const localCamOffBadge = document.getElementById('local-cam-off-badge');
 
+        // Auto-fill PIN if opened via invite URL (?pin=123456)
+        const urlParams = new URLSearchParams(window.location.search);
+        const invitedPin = urlParams.get('pin');
+        if (invitedPin) {
+            roomCodeInput.value = invitedPin.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        }
+
         function showToast(message, type = 'rose') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
@@ -510,7 +564,7 @@
             setTimeout(() => {
                 toast.classList.add('opacity-0', '-translate-y-2');
                 setTimeout(() => toast.remove(), 300);
-            }, 2600);
+            }, 2800);
         }
 
         function spawnFloatingHearts(count = 6) {
@@ -534,22 +588,93 @@
         document.getElementById('gate-theme-btn').addEventListener('click', toggleTheme);
         document.getElementById('chat-theme-btn').addEventListener('click', toggleTheme);
 
-        generateCodeBtn.addEventListener('click', () => {
-            const randomPin = Math.floor(100000 + Math.random() * 900000).toString();
-            roomCodeInput.value = randomPin;
-            showToast(`Generated Secret PIN: ${randomPin}`);
+        // ==================== HOST / OWNER MODE LOGIC ====================
+        toggleHostModeBtn.addEventListener('click', () => {
+            if (isHostVerified) {
+                isHostVerified = false;
+                updateHostUI();
+                showToast('Switched to Guest / Partner mode');
+            } else {
+                hostUnlockBox.classList.remove('hidden');
+                hostPasskeyInput.focus();
+            }
         });
 
-        copyPinBtn.addEventListener('click', () => {
+        closeHostBoxBtn.addEventListener('click', () => {
+            hostUnlockBox.classList.add('hidden');
+            hostPasskeyInput.value = '';
+        });
+
+        verifyHostBtn.addEventListener('click', () => {
+            const entered = hostPasskeyInput.value.trim();
+            if (entered === HOST_SECRET_KEY) {
+                isHostVerified = true;
+                hostUnlockBox.classList.add('hidden');
+                hostPasskeyInput.value = '';
+                updateHostUI();
+                showToast('Owner Mode Unlocked! You can now generate PINs.');
+            } else {
+                showToast('Wrong Owner Passkey!', 'error');
+            }
+        });
+
+        hostPasskeyInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                verifyHostBtn.click();
+            }
+        });
+
+        function updateHostUI() {
+            if (isHostVerified) {
+                generateCodeBtn.classList.remove('hidden');
+                hostBadge.classList.remove('hidden');
+                shareInviteBtn.classList.remove('hidden');
+                gateHeading.textContent = 'Create & Host Private Room';
+                gateSubtext.innerHTML = 'Generate a <span class="text-rose-500 font-medium">Secret Room PIN</span> and invite only your partner.';
+                pinHelperText.textContent = 'Click "Generate Invite PIN" above to create a new locked room.';
+                enterBtnLabel.textContent = 'Create & Unlock Room';
+                hostToggleLabel.textContent = 'Exit Owner Mode';
+            } else {
+                generateCodeBtn.classList.add('hidden');
+                hostBadge.classList.add('hidden');
+                shareInviteBtn.classList.add('hidden');
+                gateHeading.textContent = 'Join With Invite PIN';
+                gateSubtext.innerHTML = 'Enter the <span class="text-rose-500 font-medium">Invite Room PIN</span> shared with you to enter this private space.';
+                pinHelperText.textContent = 'Only PINs created by the room owner can be unlocked.';
+                enterBtnLabel.textContent = 'Join Private Room';
+                hostToggleLabel.textContent = 'Owner Mode';
+            }
+        }
+
+        generateCodeBtn.addEventListener('click', () => {
+            if (!isHostVerified) return;
+            const randomPin = Math.floor(100000 + Math.random() * 900000).toString();
+            roomCodeInput.value = randomPin;
+            showToast(`Generated Invite PIN: ${randomPin}`);
+        });
+
+        function copyToClipboard(text, successMsg) {
             const tempInput = document.createElement('input');
-            tempInput.value = roomCode;
+            tempInput.value = text;
             document.body.appendChild(tempInput);
             tempInput.select();
             document.execCommand('copy');
             document.body.removeChild(tempInput);
-            showToast(`Room PIN "${roomCode}" copied!`);
+            showToast(successMsg);
+        }
+
+        copyPinBtn.addEventListener('click', () => {
+            copyToClipboard(roomCode, `Invite PIN "${roomCode}" copied!`);
         });
 
+        shareInviteBtn.addEventListener('click', () => {
+            const baseUrl = window.location.origin + window.location.pathname;
+            const inviteUrl = `${baseUrl}?pin=${roomCode}`;
+            copyToClipboard(inviteUrl, `Invite Link with PIN ${roomCode} copied!`);
+        });
+
+        // ==================== FIREBASE INITIALIZATION ====================
         async function initFirebase() {
             const localFirebaseConfig = {
                 apiKey: "AIzaSyADgv64CqJc-3kSPNmkKh8BU8jnjKW_c70",
@@ -591,6 +716,7 @@
             }
         }
 
+        // ==================== ENTER PRIVATE ROOM (HOST-VERIFIED + MAX 2 USERS) ====================
         joinForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!currentUser) {
@@ -602,23 +728,77 @@
             const rawCode = roomCodeInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
             if (!rawName || rawCode.length < 4) {
-                showToast('Enter a nickname and at least 4-character PIN', 'error');
+                showToast('Enter your nickname and valid Invite PIN', 'error');
                 return;
             }
 
-            nickname = rawName;
-            roomCode = rawCode;
-            headerRoomCode.textContent = roomCode;
+            enterRoomBtn.disabled = true;
 
-            gateScreen.classList.add('hidden');
-            chatScreen.classList.remove('hidden');
-            chatScreen.classList.add('flex');
+            try {
+                const roomMetaRef = doc(db, 'artifacts', appId, 'public', 'data', 'couple_rooms_meta', rawCode);
+                const roomSnap = await getDoc(roomMetaRef);
 
-            updateActiveMoodUI();
-            await updateMyPresence();
-            subscribeToRoomData();
+                if (isHostVerified) {
+                    // Owner creates or re-enters the room
+                    if (!roomSnap.exists()) {
+                        await setDoc(roomMetaRef, {
+                            roomCode: rawCode,
+                            hostUid: currentUser.uid,
+                            hostName: rawName,
+                            members: [currentUser.uid],
+                            createdAt: Date.now()
+                        });
+                    } else {
+                        const data = roomSnap.data();
+                        const members = Array.isArray(data.members) ? data.members : [];
+                        if (!members.includes(currentUser.uid) && members.length < 2) {
+                            members.push(currentUser.uid);
+                            await setDoc(roomMetaRef, { members }, { merge: true });
+                        }
+                    }
+                } else {
+                    // Guest / Partner can ONLY join a room already created by the Host
+                    if (!roomSnap.exists()) {
+                        showToast('Invalid Invite PIN! Only Owner-created PINs work.', 'error');
+                        enterRoomBtn.disabled = false;
+                        return;
+                    }
+
+                    const data = roomSnap.data();
+                    const members = Array.isArray(data.members) ? data.members : [];
+
+                    // Enforce strict 2-person couple limit
+                    if (!members.includes(currentUser.uid)) {
+                        if (members.length >= 2) {
+                            showToast('Room Full! This private couple room already has 2 members.', 'error');
+                            enterRoomBtn.disabled = false;
+                            return;
+                        }
+                        members.push(currentUser.uid);
+                        await setDoc(roomMetaRef, { members }, { merge: true });
+                    }
+                }
+
+                nickname = rawName;
+                roomCode = rawCode;
+                headerRoomCode.textContent = roomCode;
+
+                gateScreen.classList.add('hidden');
+                chatScreen.classList.remove('hidden');
+                chatScreen.classList.add('flex');
+
+                updateActiveMoodUI();
+                await updateMyPresence();
+                subscribeToRoomData();
+            } catch (err) {
+                console.error('Room verification error:', err);
+                showToast('Error joining room. Try again.', 'error');
+            } finally {
+                enterRoomBtn.disabled = false;
+            }
         });
 
+        // ==================== FIRESTORE PRESENCE & MOOD SYNC ====================
         async function updateMyPresence(extraData = {}) {
             if (!currentUser || !roomCode) return;
             try {
@@ -657,6 +837,7 @@
             });
         }
 
+        // ==================== REAL-TIME LISTENERS ====================
         function subscribeToRoomData() {
             if (!currentUser || !roomCode) return;
 
@@ -693,7 +874,7 @@
                     }
                 } else {
                     partnerNameDisplay.textContent = 'Waiting for partner...';
-                    partnerMoodDisplay.textContent = `Share PIN "${roomCode}" to connect`;
+                    partnerMoodDisplay.textContent = `Share Invite PIN "${roomCode}" to connect`;
                     partnerOnlineDot.className = 'absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-zinc-300 dark:bg-zinc-600 border-2 border-white dark:border-zinc-900';
                 }
             }, (error) => {
@@ -727,6 +908,7 @@
             });
         }
 
+        // ==================== RENDER CHAT MESSAGES ====================
         function renderMessages(msgs) {
             if (msgs.length === 0) {
                 messagesContainer.innerHTML = '';
@@ -855,6 +1037,7 @@
             return div.innerHTML;
         }
 
+        // ==================== IMAGE SHARING ====================
         attachImageBtn.addEventListener('click', () => {
             imageFileInput.click();
         });
@@ -952,6 +1135,7 @@
             }
         });
 
+        // ==================== WEBRTC VIDEO CALLING ====================
         async function sendSignal(payload) {
             if (!currentUser || !roomCode) return;
             const signalPacket = {
@@ -1221,6 +1405,7 @@
             localVideo.classList.toggle('-scale-x-100', isLocalMirrored);
         });
 
+        // ==================== SEND MESSAGE & HEART NUDGE ====================
         messageForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!currentUser || !roomCode) return;
@@ -1266,6 +1451,7 @@
             }
         });
 
+        // ==================== CLEAR CHAT & LEAVE ROOM ====================
         clearChatBtn.addEventListener('click', () => {
             clearModal.classList.remove('hidden');
         });
